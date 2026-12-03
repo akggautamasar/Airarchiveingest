@@ -42,4 +42,14 @@ class Tests(unittest.TestCase):
         output=self.root/"approved.zip"; exporter.export(output)
         with zipfile.ZipFile(output) as z:
             self.assertEqual(json.loads(z.read("manifest.json"))["records"],0)
+    def test_ghalib_adapter(self):
+        from bs4 import BeautifulSoup
+        from ghalib_adapter import extract_ghalib
+        c=dict(BASE,host="saadatm.github.io",index_path=r"/ghalib/دیوان/index\.html",poem_path=r"/ghalib/دیوان/[^/]+\.html")
+        url="https://saadatm.github.io/ghalib/دیوان/غزل.html"
+        self.assertIsNotNone(crawler.scoped(c,url))
+        soup=BeautifulSoup('<article class="content"><div class="poetry ghazal"><p class="stanza"><span class="line">Synthetic A <span class="fn-ref">1</span></span><br><span class="line">Synthetic B</span></p></div></article>',"html.parser")
+        item=extract_ghalib(c,url,soup)
+        self.assertEqual(item["couplets"],["Synthetic A\nSynthetic B"])
+        self.assertEqual(item["source_license"],"CC0-1.0")
 if __name__=="__main__": unittest.main()
