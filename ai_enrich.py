@@ -14,7 +14,7 @@ def run(reference,progress=lambda x:None):
         stats={"phase":"enrichment","total":len(rows),"processed":0,"drafts":0,"skipped":0,"failed":0}
         for key,raw in rows:
             item=json.loads(raw)
-            if item.get("review_status")=="rejected" or item.get("publication_hold") or item.get("ai_draft"):
+            if item.get("review_status")=="rejected" or item.get("publication_hold") or item.get("ai_draft") or item.get("approved_annotations"):
                 stats["skipped"]+=1
             else:
                 try:
