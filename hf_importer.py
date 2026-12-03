@@ -28,13 +28,15 @@ def fetch(lang):
 def parse(raw,lang):
     csv.field_size_limit(500000)
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
-    if not reader.fieldnames or not {"title","poem"}.issubset({k.strip().lower() for k in reader.fieldnames}):
-        raise ValueError("Unexpected CSV schema for "+lang)
+    headers={k.strip().lower() for k in (reader.fieldnames or [])}
+    if "title" not in headers or not headers.intersection({"content","poem"}):
+        raise ValueError("Unexpected CSV schema for "+lang+"; found "+repr(sorted(headers))+"; expected title and content")
+    text_column="content" if "content" in headers else "poem"
     seen={}
     for row in reader:
         row={k.strip().lower():v for k,v in row.items() if k}
         slug=(row.get("title") or "").strip().lower()
-        text=(row.get("poem") or "").strip()
+        text=(row.get(text_column) or "").strip()
         if not re.fullmatch(r"[a-z0-9-]+-ghazals",slug): continue
         poet=next((p for p in sorted(POETS,key=len,reverse=True) if slug.endswith("-"+p+"-ghazals")),None)
         if not poet or not text or detect(text)!=lang: continue
@@ -48,6 +50,7 @@ def ingest(reference,progress=lambda x:None,loader=fetch):
     for lang in SOURCES:
         progress({"phase":"downloading "+lang})
         raw=loader(lang)
+        progress({"phase":"parsing "+lang})
         digest=hashlib.sha256(raw).hexdigest()
         for slug,text in parse(raw,lang).items():
             groups[slug][lang]=(text,digest)
