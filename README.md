@@ -66,3 +66,22 @@ Export a private snapshot after collection. Pending records must be reviewed bef
 ```
 
 ZIP contains UTF-8 JSONL, CSV and a manifest with record counts and checksums. Do not publish private rights evidence or pending records. Use the existing review API to approve verified records; the public API excludes pending/rejected items. The exporter refuses to overwrite an existing output path. No bulk scraping was performed as part of this upgrade.
+
+## V4 — dashboard-driven bulk scraper
+
+The private manager now supports saving a bulk manifest without starting it, explicit Start, Pause, Resume (Start on a paused job), Cancel, retry of failed URLs, per-job counters, review controls and authenticated ZIP downloads. Stop requests are cooperative between pages: the current request may finish first. A running job becomes paused after a manager restart. A source block requires investigation; there is deliberately no browser unblock button. The CLI and manager bulk runner share a lock. The dashboard is intended only for an authenticated loopback connection via SSH, never public exposure.
+
+The optional `ghalib.example.json` adapter targets the main ghazal collection of [Kulliyat-e-Ghalib](https://saadatm.github.io/ghalib/), whose [source repository](https://github.com/saadatm/ghalib) declares CC0 for the book text. It uses the published Pollen template classes to extract stanzas, remove footnote reference markers, preserve editorial notes and retain attribution. It handles percent-encoded Urdu paths. The manifest is disabled by default; replace the contact and confirm applicable automated-access terms before saving it. No live crawl or corpus download is included. This is not a Rekhta adapter and does not supply Hindi, Roman Urdu, English translations or word definitions where the source lacks them.
+
+When ready to deploy (no live crawl needed):
+```
+cd /opt/airarchives-ingest
+git pull --ff-only origin main
+.venv/bin/python -m compileall -q crawler.py bulk.py manager.py exporter.py ghalib_adapter.py
+.venv/bin/python -m unittest -v test_crawler
+sudo systemctl restart airarchives-manager
+```
+
+Open the existing SSH-tunnel dashboard. Load the generic or Ghalib template; only after configuration and review of source rights, save a job and explicitly Start. Once collection and review are complete, use Download approved ZIP; the private review ZIP also includes pending records. Downloads retain source attribution and rights evidence and are private by design. Keep rights documents out of public frontend builds.
+
+Limitations: HTML-only live extraction, no automated browser or translation generation, no Rekhta-specific integration, no claim of complete corpus coverage, and no live source validation or runtime test execution in the development session. The URL count is a cap, not an estimate of the source size.
