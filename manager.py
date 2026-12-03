@@ -85,11 +85,17 @@ def control(id:int,action:str):
 @app.get("/records",dependencies=[Depends(auth)])
 def records(q:str=""):
     with contextlib.closing(connect()) as c:
-        return [json.loads(r[0]) for r in c.execute("SELECT data FROM poetry WHERE poet LIKE ? OR title LIKE ? LIMIT 100",("%"+q+"%","%"+q+"%"))]
+        import hashlib
+        items=[json.loads(r[0]) for r in c.execute("SELECT data FROM poetry WHERE poet LIKE ? OR title LIKE ? LIMIT 100",("%"+q+"%","%"+q+"%"))]
+        for item in items:
+            if item.get("ai_draft"):
+                item["draft_sha256"]=hashlib.sha256(json.dumps(item["ai_draft"],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        return items
 @app.get("/export",dependencies=[Depends(auth)])
 def export():
     with contextlib.closing(connect()) as c:
-        data="\n".join(r[0] for r in c.execute("SELECT data FROM poetry WHERE json_extract(data,'$.review_status')='approved'"))
+        from api import public_data
+        data="\n".join(json.dumps(public_data(r[0]),ensure_ascii=False) for r in c.execute("SELECT data FROM poetry WHERE json_extract(data,'$.review_status')='approved' AND json_extract(data,'$.publication_hold') IS NULL"))
     return Response(data,media_type="application/x-ndjson",headers={"Content-Disposition":"attachment; filename=poetry.jsonl"})
 @app.get("/",response_class=HTMLResponse,dependencies=[Depends(auth)])
 def home():
