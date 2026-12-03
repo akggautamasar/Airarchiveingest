@@ -122,3 +122,15 @@ git pull --ff-only origin main
 sudo systemctl restart airarchives-poetry airarchives-manager
 ```
 No live collection, dictionary API calls or automated translation generation are performed by this upgrade. Runtime tests have not yet been executed.
+
+## V7 — one-click Rekhta collection
+
+The private dashboard now includes Automatic Rekhta collection. Provide a contact email, confirm the genuine permission, select a batch size and click Start. No manual URL or manifest editing is needed. The preset starts at https://www.rekhta.org/poets/mirza-ghalib/ghazals and discovers original Ghalib ghazal links present in that page's HTML, strips sorting query parameters, verifies the author link, and detects scripts by Unicode character distributions. Compatible script containers are merged for review. Poems already stored at the exact canonical URL are not fetched again. Collection remains limited to links visible in the listing HTML; dynamic pagination is not implemented. No automatic dictionary definitions, contemporary works, or uncredited modern translations are collected. Records stay pending until reviewed. The job cap includes the catalogue request. A larger run may find fewer links than requested. The same configuration reuses its job; no automatic retries of blocked jobs.
+
+Update and test before starting:
+```
+git pull --ff-only origin main
+.venv/bin/python -m unittest -v test_crawler test_rekhta_adapter test_enrichment test_rekhta_auto
+sudo systemctl restart airarchives-manager
+```
+No live collection or Oracle deployment was performed by the code author; offline tests are committed, not yet executed.
