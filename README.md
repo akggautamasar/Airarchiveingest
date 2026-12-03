@@ -95,3 +95,15 @@ Rekhta's terms (https://www.rekhta.org/cms/disclaimer) restrict downloading and 
 .venv/bin/python rekhta_adapter.py authorized.html --url 'https://www.rekhta.org/ghazals/authorized-example' --language hinglish --permission-file /path/to/private-permission.txt
 ```
 This previews counts only; add --save to import a pending review record, and --include-translation only if translation rights are included. No Rekhta corpus or raw page HTML is committed.
+
+## Rekhta pilot batches (supersedes the offline-only limitation above)
+
+If a genuine authorized representative grants the project written permission, retain the original correspondence privately. This code does not verify the sender or override third-party rights. Begin with individually cleared poems. The manifest generator takes a private JSON list of records with fields url, language (hindi/hinglish/urdu), rights_cleared (true after review), rights_reference, optional container_index. For English add include_translation, translation_rights_cleared, and translator_credit. Do not guess author credits. Use a permission reference rather than embedding private emails. Keep entries in crawls/ (ignored by Git).
+
+```
+.venv/bin/python -m unittest -v test_crawler test_rekhta_adapter
+.venv/bin/python rekhta_manifest.py crawls/rekhta-entries.json crawls/rekhta-pilot.json --contact your-email@example.org --permission-reference PRIVATE-REFERENCE --confirm-permission
+.venv/bin/python crawler.py validate crawls/rekhta-pilot.json
+```
+
+The manifest can be pasted into the bulk dashboard and saved; collection starts only when Start is pressed. It is limited to the exact reviewed URLs (no recursive Rekhta discovery), a single worker and a minimum 15-second delay; robots policy may require slower access. It stops on blocks and rate limits. Begin with 1–5 works. No live pilot run was performed in development. The HTML parser may require additional layout adjustments and language/container verification after the pilot. Dictionary extraction, merging separate script versions, and unrestricted catalog discovery are not implemented. Recommended third-party technical reference: https://www.shakeeb.in/2020/12/rekhta-content-scraper-by-shakeeb-ahmad.html and https://github.com/ShakesVision/scraperForLitUrdu . No third-party scraper code was copied.
