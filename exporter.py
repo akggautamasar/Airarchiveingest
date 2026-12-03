@@ -11,12 +11,16 @@ def export(output, include_pending=False):
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
         root=Path(folder); count=0
-        predicate="json_extract(data,'$.review_status') IN ('approved','pending')" if include_pending else "json_extract(data,'$.review_status')='approved'"
+        predicate="json_extract(data,'$.review_status') IN ('approved','pending')" if include_pending else "json_extract(data,'$.review_status')='approved' AND json_extract(data,'$.publication_hold') IS NULL"
         with contextlib.closing(connect()) as db, (root/"poetry.jsonl").open("w",encoding="utf-8") as jl, (root/"poetry.csv").open("w",encoding="utf-8-sig",newline="") as cf:
             db.execute("BEGIN")
             writer=csv.DictWriter(cf,fieldnames=FIELDS); writer.writeheader()
             for row in db.execute("SELECT data FROM poetry WHERE "+predicate+" ORDER BY id"):
-                item=json.loads(row[0]); jl.write(json.dumps(item,ensure_ascii=False)+"\n")
+                item=json.loads(row[0])
+                if not include_pending:
+                    from api import public_data
+                    item=public_data(row[0])
+                jl.write(json.dumps(item,ensure_ascii=False)+"\n")
                 rec={}
                 for k in FIELDS:
                     val=item.get(k)
