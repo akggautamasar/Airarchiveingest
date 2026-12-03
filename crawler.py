@@ -3,7 +3,7 @@ Run locally as the service user, not through an exposed HTTP endpoint.
 """
 import argparse, contextlib, csv, fcntl, hashlib, json, math, re, sqlite3, time
 from pathlib import Path
-from urllib.parse import urlsplit, urljoin, urlunsplit
+from urllib.parse import urlsplit, urljoin, urlunsplit, unquote, quote
 from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
@@ -43,11 +43,14 @@ def scoped(c,url):
     try: u=urlsplit(url)
     except ValueError: return None
     if u.scheme!="https" or u.netloc.lower()!=c["host"].lower() or u.username or u.password: return None
-    if not (re.fullmatch(c["index_path"],u.path) or re.fullmatch(c["poem_path"],u.path)): return None
-    return urlunsplit(("https",u.netloc.lower(),u.path,u.query,""))
+    if not (re.fullmatch(c["index_path"],unquote(u.path)) or re.fullmatch(c["poem_path"],unquote(u.path))): return None
+    return urlunsplit(("https",u.netloc.lower(),quote(unquote(u.path),safe="/:@-._~"),u.query,""))
 
 def extract(c,url,html):
     soup=BeautifulSoup(html,"html.parser")
+    if c.get("adapter")=="ghalib_cc0":
+        from ghalib_adapter import extract_ghalib
+        return extract_ghalib(c,url,soup)
     s=c["selectors"]
     def values(sel,root=soup):
         return [n.get_text(" ",strip=True) for n in root.select(sel) if n.get_text(" ",strip=True)]
@@ -137,7 +140,7 @@ def crawl(c,q,p,fetch,unblock=False,should_stop=lambda:False):
         state="done"; error=""
         try:
             html=fetch.get(url)
-            if re.fullmatch(c["poem_path"],urlsplit(url).path):
+            if re.fullmatch(c["poem_path"],unquote(urlsplit(url).path)):
                 save(p,extract(c,url,html))
             if r["depth"]<c["max_depth"]:
                 soup=BeautifulSoup(html,"html.parser")
