@@ -6,7 +6,7 @@ def public_data(raw):
     item=json.loads(raw)
     def redact(value):
         if isinstance(value,dict):
-            return {k:redact(v) for k,v in value.items() if k not in ("rights_evidence","rights_reference","word_references")}
+            return {k:redact(v) for k,v in value.items() if k not in ("rights_evidence","rights_reference","word_references","ai_draft","publication_hold","draft_glossary")}
         if isinstance(value,list): return [redact(v) for v in value]
         return value
     item["meanings"]=[m for m in item.get("meanings",[]) if isinstance(m,dict) and m.get("review_status","approved")=="approved"]
@@ -19,7 +19,7 @@ def health():
 def poetry(q: str='',limit: int=Query(25,ge=1,le=100),offset: int=Query(0,ge=0)):
     term='%'+q+'%'
     with connect() as db:
-        rows=db.execute("SELECT data FROM poetry WHERE (poet LIKE ? OR title LIKE ? OR data LIKE ?) AND json_extract(data,'$.review_status')='approved' ORDER BY title,id LIMIT ? OFFSET ?",(term,term,term,limit,offset)).fetchall()
+        rows=db.execute("SELECT data FROM poetry WHERE (poet LIKE ? OR title LIKE ? OR data LIKE ?) AND json_extract(data,'$.review_status')='approved' AND json_extract(data,'$.publication_hold') IS NULL ORDER BY title,id LIMIT ? OFFSET ?",(term,term,term,limit,offset)).fetchall()
     return {'items':[public_data(r[0]) for r in rows],'limit':limit,'offset':offset}
 @app.get('/poetry/{id}')
 def detail(id:str):
