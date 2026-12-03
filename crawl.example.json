@@ -1,0 +1,36 @@
+{
+  "name": "approved-example",
+  "host": "example.org",
+  "contact": "your-email@example.org",
+  "rights": "licensed",
+  "rights_evidence": "Replace with written permission and scope",
+  "automated_access_confirmed": false,
+  "seeds": [
+    "https://example.org/poetry/"
+  ],
+  "index_path": "/poetry/.*",
+  "poem_path": "/poem/[a-z0-9-]+/?",
+  "link_selector": "a[href]",
+  "max_urls": 500,
+  "max_depth": 5,
+  "delay_seconds": 5,
+  "kind": "ghazal",
+  "selectors": {
+    "poet": ".poet",
+    "title": "h1",
+    "text": ".verse",
+    "hindi": ".hindi-verse",
+    "hinglish": ".roman-verse",
+    "urdu": ".urdu-verse",
+    "english": ".translation",
+    "explanation": ".explanation",
+    "couplets": ".couplet"
+  },
+  "meaning_selectors": {
+    "row": ".glossary li",
+    "word": ".word",
+    "hindi": ".hindi",
+    "english": ".english",
+    "roman": ".roman"
+  }
+}
