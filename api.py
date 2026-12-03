@@ -4,8 +4,13 @@ from worker import connect
 app=FastAPI(title='AirArchives poetry API')
 def public_data(raw):
     item=json.loads(raw)
-    item.pop('rights_evidence',None)
-    return item
+    def redact(value):
+        if isinstance(value,dict):
+            return {k:redact(v) for k,v in value.items() if k not in ("rights_evidence","rights_reference","word_references")}
+        if isinstance(value,list): return [redact(v) for v in value]
+        return value
+    item["meanings"]=[m for m in item.get("meanings",[]) if isinstance(m,dict) and m.get("review_status","approved")=="approved"]
+    return redact(item)
 @app.get('/health')
 def health():
     with connect() as db:
