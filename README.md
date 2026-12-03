@@ -134,3 +134,21 @@ git pull --ff-only origin main
 sudo systemctl restart airarchives-manager
 ```
 No live collection or Oracle deployment was performed by the code author; offline tests are committed, not yet executed.
+
+
+## Dataset ingestion — amir9ume multilingual corpus
+
+One click in the private manager under Dataset importer downloads the GitHub archive, groups files by author and original Rekhta ghazal slug, validates the script, imports classical poets only and preserves exact text variants, dataset file paths, attribution and archive hash. Roman Urdu is not English translation. The original parser's filename convention is used for the Rekhta source link; links and alignment require review. Existing URLs and exact author/text duplicates are skipped; no existing records are overwritten. All imported records are pending. A restarted manager retries an interrupted import; repeated starts after success retain the existing job. The download is bounded and ZIP entries are read without extraction. Contemporary poetry is excluded from automatic ingestion.
+
+```
+cd /opt/airarchives-ingest
+git pull --ff-only origin main
+.venv/bin/python -m unittest -v test_dataset_importer
+sudo systemctl restart airarchives-manager
+```
+
+Open the SSH-tunnel dashboard, confirm applicable reuse permissions, then click Import multilingual dataset. Progress appears in that section; download the private review ZIP after completion. CLI alternative (do not run concurrently with the manager's collection jobs):
+```
+.venv/bin/python dataset_importer.py --permission-reference 'PRIVATE-REFERENCE' --confirm-permission
+```
+The optional --archive flag accepts a previously downloaded ZIP. No other datasets are enabled yet. No automatic meanings, translations, or verse alignment are invented. No live import or runtime test was performed during development.
