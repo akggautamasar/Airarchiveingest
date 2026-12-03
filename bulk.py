@@ -109,3 +109,16 @@ def download(include_pending:bool=False):
     except Exception:
         folder.cleanup(); raise
     return FileResponse(file,media_type="application/zip",filename="poetry-review.zip" if include_pending else "poetry-approved.zip",background=BackgroundTask(folder.cleanup),headers={"Cache-Control":"no-store"})
+
+@router.post("/bulk/rekhta/start")
+def rekhta_start(body:dict):
+    from rekhta_auto import build
+    try:
+        conf=build(body.get("contact"),body.get("permission_reference"),body.get("confirm_permission"),body.get("limit",25))
+    except (ValueError,TypeError) as e: raise HTTPException(400,str(e))
+    result=create(conf)
+    jid=result["id"]
+    with contextlib.closing(db()) as c:
+        row=c.execute("SELECT state FROM bulk_jobs WHERE id=?",(jid,)).fetchone()
+    if row["state"]=="paused": action(jid,"start")
+    return {"id":jid,"message":"Collection job ready; existing completed jobs are not fetched again."}
