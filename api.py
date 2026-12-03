@@ -1,0 +1,24 @@
+import json
+from fastapi import FastAPI, Query, HTTPException
+from worker import connect
+app=FastAPI(title='AirArchives poetry API')
+def public_data(raw):
+    item=json.loads(raw)
+    item.pop('rights_evidence',None)
+    return item
+@app.get('/health')
+def health():
+    with connect() as db:
+        return {'status':'ok','records':db.execute('SELECT COUNT(*) FROM poetry').fetchone()[0]}
+@app.get('/poetry')
+def poetry(q: str='',limit: int=Query(25,ge=1,le=100),offset: int=Query(0,ge=0)):
+    term='%'+q+'%'
+    with connect() as db:
+        rows=db.execute("SELECT data FROM poetry WHERE (poet LIKE ? OR title LIKE ? OR data LIKE ?) AND json_extract(data,'$.review_status')='approved' ORDER BY title,id LIMIT ? OFFSET ?",(term,term,term,limit,offset)).fetchall()
+    return {'items':[public_data(r[0]) for r in rows],'limit':limit,'offset':offset}
+@app.get('/poetry/{id}')
+def detail(id:str):
+    with connect() as db:
+        row=db.execute("SELECT data FROM poetry WHERE id=? AND json_extract(data,'$.review_status')='approved'",(id,)).fetchone()
+    if not row: raise HTTPException(404,'Not found')
+    return public_data(row[0])
