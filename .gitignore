@@ -7,3 +7,8 @@ __pycache__/
 sources.json
 .env
 licensed-poetry.jsonl
+
+crawls/
+crawl.lock
+exports/
+crawl.json
