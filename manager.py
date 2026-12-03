@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse, Response
 from worker import ROOT, connect, collect
+import bulk
 app=FastAPI(title="AirArchives Manager")
 security=HTTPBasic()
 def auth(request: Request, c: HTTPBasicCredentials=Depends(security)):
@@ -12,6 +13,7 @@ def auth(request: Request, c: HTTPBasicCredentials=Depends(security)):
     password=os.environ.get("AIRARCHIVES_ADMIN_PASSWORD","")
     if not password or not secrets.compare_digest(c.username.encode(),b"admin") or not secrets.compare_digest(c.password.encode(),password.encode()):
         raise HTTPException(401,"Unauthorized",headers={"WWW-Authenticate":"Basic"})
+app.include_router(bulk.router,dependencies=[Depends(auth)])
 def db():
     c=sqlite3.connect(ROOT/"jobs.db",timeout=30)
     c.row_factory=sqlite3.Row
@@ -19,10 +21,12 @@ def db():
     c.commit()
     return c
 def run():
+    bulk.recover()
     with contextlib.closing(db()) as c:
         c.execute("UPDATE jobs SET state='queued' WHERE state='running'")
         c.commit()
         while True:
+            if bulk.tick(): continue
             row=c.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY id LIMIT 1").fetchone()
             if not row:
                 time.sleep(2); continue
@@ -34,8 +38,12 @@ def run():
             try:
                 with tempfile.NamedTemporaryFile(mode="w",suffix=".json") as f:
                     f.write(row["config"]); f.flush()
-                    with contextlib.closing(connect()) as p, contextlib.redirect_stdout(log):
-                        collect(f.name,p)
+                    import fcntl
+                    with open(ROOT/"crawl.lock","a") as lock:
+                        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        except BlockingIOError: raise RuntimeError("Another bulk crawl is active; retry later")
+                        with contextlib.closing(connect()) as p, contextlib.redirect_stdout(log):
+                            collect(f.name,p)
                 state="done" if "Processed:" in log.getvalue() else "failed"
             except Exception as e:
                 log.write(str(e))
