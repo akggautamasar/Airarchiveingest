@@ -30,6 +30,7 @@ def download():
 def records(raw,reference):
     if not isinstance(reference,str) or not reference.strip(): raise ValueError("Permission reference required")
     groups=defaultdict(dict)
+    digest=hashlib.sha256(raw).hexdigest()
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         if sum(i.file_size for i in z.infolist())>128*1024*1024: raise ValueError("Uncompressed archive exceeds limit")
         for info in z.infolist():
@@ -50,7 +51,7 @@ def records(raw,reference):
         lines=[line.strip() for line in text.splitlines() if line.strip()]
         title=lines[0] if lines else slug
         url="https://www.rekhta.org/ghazals/"+slug
-        item={"poet":POETS[poet],"title":title,"kind":"ghazal","source_url":url,"rights":"licensed","rights_evidence":reference+"; classical original verse; source repository MIT-labelled","source":"Rekhta via amir9ume","attribution":"Rekhta Foundation | "+SOURCE,"dataset_url":SOURCE,"dataset_files":{k:v[1] for k,v in variants.items()},"dataset_sha256":hashlib.sha256(raw).hexdigest(),"text":text,"couplets":[],"meanings":[],"review_status":"pending","alignment_status":"not verified; dataset line layout retained"}
+        item={"poet":POETS[poet],"title":title,"kind":"ghazal","source_url":url,"rights":"licensed","rights_evidence":reference+"; classical original verse; source repository MIT-labelled","source":"Rekhta via amir9ume","attribution":"Rekhta Foundation | "+SOURCE,"dataset_url":SOURCE,"dataset_files":{k:v[1] for k,v in variants.items()},"dataset_sha256":digest,"text":text,"couplets":[],"meanings":[],"review_status":"pending","alignment_status":"not verified; dataset line layout retained"}
         item.update({k:v[0] for k,v in variants.items()})
         yield item
 
