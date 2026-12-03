@@ -1,0 +1,24 @@
+{
+  "name": "Kulliyat-e-Ghalib — main ghazal collection",
+  "adapter": "ghalib_cc0",
+  "host": "saadatm.github.io",
+  "contact": "replace@example.org",
+  "rights": "public-domain",
+  "rights_evidence": "Original Ghalib poetry public domain; web book text CC0 1.0 per https://github.com/saadatm/ghalib#license . Confirm automated access separately before starting.",
+  "automated_access_confirmed": false,
+  "seeds": [
+    "https://saadatm.github.io/ghalib/دیوان/غزلیات/index.html"
+  ],
+  "index_path": "/ghalib/دیوان/غزلیات/(?:[^/]+/)?index\\.html",
+  "poem_path": "/ghalib/دیوان/غزلیات/[^/]+/(?!index\\.html$)[^/]+\\.html",
+  "link_selector": "main a[href], nav a[href]",
+  "max_urls": 500,
+  "max_depth": 5,
+  "delay_seconds": 5,
+  "kind": "ghazal",
+  "selectors": {
+    "text": "article.content .poetry.ghazal span.line",
+    "title": "title",
+    "poet": "title"
+  }
+}
