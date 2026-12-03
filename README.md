@@ -107,3 +107,18 @@ If a genuine authorized representative grants the project written permission, re
 ```
 
 The manifest can be pasted into the bulk dashboard and saved; collection starts only when Start is pressed. It is limited to the exact reviewed URLs (no recursive Rekhta discovery), a single worker and a minimum 15-second delay; robots policy may require slower access. It stops on blocks and rate limits. Begin with 1–5 works. No live pilot run was performed in development. The HTML parser may require additional layout adjustments and language/container verification after the pilot. Dictionary extraction, merging separate script versions, and unrestricted catalog discovery are not implemented. Recommended third-party technical reference: https://www.shakeeb.in/2020/12/rekhta-content-scraper-by-shakeeb-ahmad.html and https://github.com/ShakesVision/scraperForLitUrdu . No third-party scraper code was copied.
+
+## V6 — multilingual and contextual glossary enrichment
+
+The Rekhta adapter retains word-associated source IDs as unresolved references; they are not definitions. It also retains each verified script's original verse layout. Use the private dashboard's Multilingual and glossary editor to combine records with the same canonical poem path and matching verse/line counts. This is structural alignment only: inspect the preview for correct verse order and text. The original base record ID and text remain unchanged; other variant records remain in the database and should not be separately approved if redundant.
+
+Contextual glossary entries require language, word, verse, line, start, end (zero-based Unicode code point offsets), at least one of hindi/english/urdu, source_url, credit, rights_cleared and rights_reference. The editor verifies the word at that location. It does not fetch glossary definitions automatically. A source word ID cannot substitute for a definition. Import only authorized definitions or original reviewed explanations. The public API excludes private rights references and unapproved definitions. Approval requires explicit confirmation of alignment, meanings, credits and rights. Private ZIP exports include review evidence; do not publish them directly.
+
+Offline tests and deployment, when ready:
+```
+cd /opt/airarchives-ingest
+git pull --ff-only origin main
+.venv/bin/python -m unittest -v test_crawler test_rekhta_adapter test_enrichment
+sudo systemctl restart airarchives-poetry airarchives-manager
+```
+No live collection, dictionary API calls or automated translation generation are performed by this upgrade. Runtime tests have not yet been executed.
