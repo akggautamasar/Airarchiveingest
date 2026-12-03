@@ -34,6 +34,12 @@ def tick():
                 if row["source"]=="huggingface":
                     from hf_importer import ingest as import_hf
                     import_hf(row["reference"],progress=progress)
+                elif row["source"]=="couplets":
+                    from couplet_importer import ingest as import_couplets
+                    import_couplets(row["reference"],progress=progress)
+                elif row["source"]=="ai":
+                    from ai_enrich import run
+                    run(row["reference"],progress=progress)
                 else: ingest(row["reference"],progress=progress)
                 state="done"; error=""
             except Exception as e: state="failed"; error=str(e)[:2000]
@@ -44,10 +50,11 @@ def tick():
 def start(body:dict):
     if body.get("confirm_permission") is not True: raise HTTPException(400,"Confirm dataset and poetry reuse permission")
     source=body.get("source","github")
-    if source not in ("github","huggingface"): raise HTTPException(400,"Unknown dataset")
+    if source not in ("github","huggingface","couplets","ai"): raise HTTPException(400,"Unknown dataset")
     with contextlib.closing(db()) as c:
         c.execute("BEGIN IMMEDIATE")
-        row=c.execute("SELECT id,state FROM dataset_jobs WHERE source=? AND state IN ('queued','running','done') ORDER BY id DESC LIMIT 1",(source,)).fetchone()
+        states="('queued','running')" if source=="ai" else "('queued','running','done')"
+        row=c.execute("SELECT id,state FROM dataset_jobs WHERE source=? AND state IN "+states+" ORDER BY id DESC LIMIT 1",(source,)).fetchone()
         if row:
             c.commit(); return {"id":row["id"],"state":row["state"],"message":"Existing import retained"}
         cur=c.execute("INSERT INTO dataset_jobs(state,reference,source) VALUES('queued',?,?)",("Rekhta correspondence retained privately; classical dataset reuse confirmed by operator",source))
