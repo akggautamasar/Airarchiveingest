@@ -138,11 +138,40 @@ def stats():
 def review(id:str, decision:dict):
     state=decision.get("state")
     if state not in ("approved","pending","rejected"): raise HTTPException(400,"Invalid review state")
+    if state=="approved" and decision.get("confirm_review") is not True: raise HTTPException(400,"Confirm text alignment, glossary, credits and rights review")
     with contextlib.closing(connect()) as c:
         row=c.execute("SELECT data FROM poetry WHERE id=?",(id,)).fetchone()
         if not row: raise HTTPException(404,"Record not found")
         item=json.loads(row[0])
         item["review_status"]=state
+        if state=="approved":
+            if item.get("alignment_status"): item["alignment_status"]="reviewed"
+            for entry in item.get("meanings",[]):
+                if isinstance(entry,dict) and entry.get("review_status")=="pending": entry["review_status"]="approved"
         c.execute("UPDATE poetry SET data=? WHERE id=?",(json.dumps(item,ensure_ascii=False),id))
         c.commit()
     return {"ok":True}
+
+@app.post("/records/{id}/enrich",dependencies=[Depends(auth)])
+def enrich(id:str, body:dict):
+    from enrichment import merge, attach
+    ids=body.get("variant_ids",[])
+    glossary=body.get("glossary",[])
+    if not isinstance(ids,list) or len(ids)>10 or not isinstance(glossary,list) or len(glossary)>5000:
+        raise HTTPException(400,"Invalid enrichment batch")
+    try:
+        with contextlib.closing(connect()) as c:
+            c.execute("BEGIN IMMEDIATE")
+            def read(key):
+                row=c.execute("SELECT data FROM poetry WHERE id=?",(key,)).fetchone()
+                if not row: raise ValueError("Unknown record "+str(key))
+                return json.loads(row[0])
+            item=merge(read(id),[read(key) for key in ids])
+            if glossary: item=attach(item,glossary)
+            if body.get("save") is True:
+                c.execute("UPDATE poetry SET data=? WHERE id=?",(json.dumps(item,ensure_ascii=False),id))
+                c.commit()
+            else: c.rollback()
+        return item
+    except (ValueError,KeyError,TypeError) as e:
+        raise HTTPException(400,str(e))
