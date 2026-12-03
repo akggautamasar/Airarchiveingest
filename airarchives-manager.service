@@ -1,0 +1,11 @@
+[Unit]
+Description=AirArchives private collection manager
+After=network.target
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/airarchives-ingest
+EnvironmentFile=/etc/airarchives-manager.env
+ExecStart=/opt/airarchives-ingest/.venv/bin/uvicorn manager:app --host 127.0.0.1 --port 18111
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
