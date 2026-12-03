@@ -152,3 +152,21 @@ Open the SSH-tunnel dashboard, confirm applicable reuse permissions, then click 
 .venv/bin/python dataset_importer.py --permission-reference 'PRIVATE-REFERENCE' --confirm-permission
 ```
 The optional --archive flag accepts a previously downloaded ZIP. No other datasets are enabled yet. No automatic meanings, translations, or verse alignment are invented. No live import or runtime test was performed during development.
+
+
+## All-source expansion and enrichment
+
+Run the normal update and offline tests:
+```
+cd /opt/airarchives-ingest
+git pull --ff-only origin main
+.venv/bin/python -m unittest -v test_dataset_importer test_hf_importer test_expansion
+sudo systemctl restart airarchives-manager airarchives-poetry
+```
+The authenticated dashboard now offers **Run all dataset imports and dictionary matching**. Existing successful GitHub and HF jobs are retained, and the Fizza-Rubab classical couplet import and lexical candidate matching are queued. The research CSV is UTF-16/tab-separated, with Urdu labels. It has no explicit licence file; its records have a publication hold until compilation rights and exact original source links are cleared. They are private staging only, not verified full ghazals. No contemporary poems are automatically imported. The original source is reported by the dataset, not independently matched to each row.
+
+The lexical job uses existing AirxArchives dictionary seed, earlier editorial gloss candidates and Kaikki/Wiktionary derivative, with source attribution and CC BY-SA 4.0 metadata where applicable. Lexical matches are candidates, not contextual definitions. Draft dictionary and AI fields are excluded from approved exports and public API. The seven classical poet presets can be started individually; the crawler remains single-worker, rate-limited, robots-aware and bounded. Index markup and script alignment require live validation.
+
+The optional model job uses only an installed local Ollama server at 127.0.0.1:11434. Set AIR_POETRY_MODEL to an actual installed model name in /etc/airarchives-manager.env (do not overwrite existing credentials), restart the manager, then select Generate translation and word-meaning drafts. It sends one poem at a time, validates line/token IDs, skips completed annotations and holds, and saves original AI-assisted drafts without changing source text. Review each annotation before using the dedicated promotion button; approving a poem alone does not approve its AI annotations. Check model resources and literary accuracy before a full run. No model installation or live execution is performed by this repository.
+
+Public release: review records, download approved ZIP, then use AirxArchives scripts/import_ingested_release.py and build_site.py. Do not upload private review archives to the public repository. All new code is committed; runtime tests and actual Oracle jobs are not yet executed in this development session.
