@@ -1,0 +1,11 @@
+[Unit]
+Description=AirArchives Poetry API
+After=network.target
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/airarchives-ingest
+ExecStart=/opt/airarchives-ingest/.venv/bin/uvicorn api:app --host 127.0.0.1 --port 18110
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
