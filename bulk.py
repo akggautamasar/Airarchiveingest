@@ -114,7 +114,7 @@ def download(include_pending:bool=False):
 def rekhta_start(body:dict):
     from rekhta_auto import build
     try:
-        conf=build(body.get("contact"),body.get("permission_reference"),body.get("confirm_permission"),body.get("limit",25))
+        conf=build(body.get("permission_reference"),body.get("confirm_permission"),body.get("limit",25))
     except (ValueError,TypeError) as e: raise HTTPException(400,str(e))
     result=create(conf)
     jid=result["id"]
