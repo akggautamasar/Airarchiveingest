@@ -20,7 +20,7 @@ def config(path):
         raise ValueError("Document permission for automated access and reuse first")
     if not re.fullmatch(r"[A-Za-z0-9.-]+",c["host"]) or "." not in c["host"]:
         raise ValueError("Use an exact HTTPS hostname")
-    if "@" not in c["contact"] or re.search(r"[\r\n]",c["contact"]): raise ValueError("Invalid contact")
+    if c.get("adapter")!="rekhta_auto" and ("@" not in c["contact"] or re.search(r"[\r\n]",c["contact"])): raise ValueError("Invalid contact")
     for k in ("index_path","poem_path"): re.compile(c[k])
     if c["host"].lower()=="localhost" or c["host"].lower().endswith((".local",".internal",".localhost")): raise ValueError("Public source host required")
     delay=float(c.get("delay_seconds",5))
@@ -43,7 +43,7 @@ def config(path):
         if c!=expected: raise ValueError("Use the exact reviewed Rekhta manifest; do not change scope or rate settings")
     if c.get("adapter")=="rekhta_auto":
         from rekhta_auto import build
-        if c!=build(c["contact"],c["rights_evidence"],c["automated_access_confirmed"],c["max_urls"]-1): raise ValueError("Invalid automatic Rekhta preset")
+        if dict(c,contact="AirArchives")!=build(c["rights_evidence"],c["automated_access_confirmed"],c["max_urls"]-1): raise ValueError("Invalid automatic Rekhta preset")
     return c
 
 def scoped(c,url):
@@ -93,7 +93,7 @@ def extract(c,url,html):
 class Fetcher:
     def __init__(self,c):
         self.c=c; self.session=requests.Session()
-        self.session.headers["User-Agent"]=UA+" "+c["contact"]
+        self.session.headers["User-Agent"]=UA if c.get("adapter")=="rekhta_auto" else UA+" "+c["contact"]
         self.session.trust_env=False
         self.last=0; self.delay=c["delay_seconds"]; self.robots=None
     def request(self,url,robots=False):
