@@ -51,8 +51,8 @@ def tick():
             return True
 
 @router.get("/bulk/template")
-def template():
-    return json.loads((ROOT/"crawl.example.json").read_text())
+def template(ghalib:bool=False):
+    return json.loads((ROOT/("ghalib.example.json" if ghalib else "crawl.example.json")).read_text())
 
 @router.post("/bulk/jobs")
 def create(conf:dict):
