@@ -27,6 +27,9 @@ def tick():
         row=c.execute("SELECT * FROM bulk_jobs WHERE state='queued' ORDER BY id LIMIT 1").fetchone()
         if not row: return False
         jid=row["id"]
+        conf=json.loads(row["config"])
+        if conf.get("host")=="www.rekhta.org" and c.execute("SELECT 1 FROM bulk_jobs WHERE state='blocked' AND json_extract(config,'$.host')='www.rekhta.org' LIMIT 1").fetchone():
+            c.execute("UPDATE bulk_jobs SET state='paused',error='Another Rekhta job was blocked; review source access before resuming' WHERE id=?",(jid,)); c.commit(); return True
         with open(ROOT/"crawl.lock","a") as lock:
             try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError: return False
@@ -44,6 +47,8 @@ def tick():
                     if q.execute("SELECT 1 FROM urls WHERE run=? AND state='failed' LIMIT 1",(row["run_key"],)).fetchone(): state="partial"
             except crawler.Blocked as e:
                 state="blocked"; error=str(e)
+                if conf.get("host")=="www.rekhta.org":
+                    c.execute("UPDATE bulk_jobs SET state='paused',error='Rekhta access blocked; collection suspended' WHERE state='queued' AND json_extract(config,'$.host')='www.rekhta.org'")
             except Exception as e:
                 state="failed"; error=str(e)
             c.execute("UPDATE bulk_jobs SET state=CASE WHEN ?='blocked' THEN 'blocked' WHEN state='pausing' THEN 'paused' WHEN state='cancelling' THEN 'cancelled' ELSE ? END,error=? WHERE id=?",(state,state,error[:2000],jid))
@@ -122,3 +127,27 @@ def rekhta_start(body:dict):
         row=c.execute("SELECT state FROM bulk_jobs WHERE id=?",(jid,)).fetchone()
     if row["state"]=="paused": action(jid,"start")
     return {"id":jid,"message":"Collection job ready; existing completed jobs are not fetched again."}
+
+@router.post("/bulk/rekhta/all")
+def rekhta_all(body:dict):
+    from rekhta_auto import build, POETS
+    try:
+        configs=[build(body.get("permission_reference"),body.get("confirm_permission"),body.get("limit",5),poet) for poet in POETS]
+        with tempfile.NamedTemporaryFile(mode="w+",encoding="utf-8",suffix=".json") as f:
+            for i,conf in enumerate(configs):
+                f.seek(0); f.truncate(); json.dump(conf,f); f.flush()
+                configs[i]=crawler.config(f.name)
+    except (ValueError,TypeError,KeyError) as e: raise HTTPException(400,str(e))
+    out=[]
+    with contextlib.closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT 1 FROM bulk_jobs WHERE state='blocked' AND json_extract(config,'$.host')='www.rekhta.org' LIMIT 1").fetchone():
+            c.rollback(); raise HTTPException(409,"A Rekhta job was blocked. Review source access before starting more jobs.")
+        for conf in configs:
+            run=crawler.key(conf)
+            c.execute("INSERT OR IGNORE INTO bulk_jobs(config,run_key,state) VALUES(?,?,'queued')",(json.dumps(conf,ensure_ascii=False),run))
+            c.execute("UPDATE bulk_jobs SET state='queued',error='' WHERE run_key=? AND state='paused'",(run,))
+            row=c.execute("SELECT id,state FROM bulk_jobs WHERE run_key=?",(run,)).fetchone()
+            out.append({"id":row["id"],"state":row["state"],"name":conf["name"]})
+        c.commit()
+    return {"message":"All classical poet jobs prepared; one worker runs them sequentially.", "jobs":out}
