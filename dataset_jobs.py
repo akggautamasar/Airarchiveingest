@@ -8,6 +8,7 @@ def db():
     c=sqlite3.connect(ROOT/"jobs.db",timeout=30)
     c.row_factory=sqlite3.Row
     c.execute("CREATE TABLE IF NOT EXISTS dataset_jobs(id INTEGER PRIMARY KEY, state TEXT NOT NULL, reference TEXT NOT NULL, progress TEXT DEFAULT '{}', error TEXT DEFAULT '')")
+    if "source" not in {r[1] for r in c.execute("PRAGMA table_info(dataset_jobs)")}: c.execute("ALTER TABLE dataset_jobs ADD COLUMN source TEXT NOT NULL DEFAULT 'github'")
     c.commit()
     return c
 def recover():
@@ -30,7 +31,10 @@ def tick():
                 c.commit()
             try:
                 progress({"phase":"downloading"})
-                ingest(row["reference"],progress=progress)
+                if row["source"]=="huggingface":
+                    from hf_importer import ingest as import_hf
+                    import_hf(row["reference"],progress=progress)
+                else: ingest(row["reference"],progress=progress)
                 state="done"; error=""
             except Exception as e: state="failed"; error=str(e)[:2000]
             c.execute("UPDATE dataset_jobs SET state=?,error=? WHERE id=?",(state,error,jid))
@@ -39,15 +43,17 @@ def tick():
 @router.post("/datasets/start")
 def start(body:dict):
     if body.get("confirm_permission") is not True: raise HTTPException(400,"Confirm dataset and poetry reuse permission")
+    source=body.get("source","github")
+    if source not in ("github","huggingface"): raise HTTPException(400,"Unknown dataset")
     with contextlib.closing(db()) as c:
         c.execute("BEGIN IMMEDIATE")
-        row=c.execute("SELECT id,state FROM dataset_jobs WHERE state IN ('queued','running','done') ORDER BY id DESC LIMIT 1").fetchone()
+        row=c.execute("SELECT id,state FROM dataset_jobs WHERE source=? AND state IN ('queued','running','done') ORDER BY id DESC LIMIT 1",(source,)).fetchone()
         if row:
             c.commit(); return {"id":row["id"],"state":row["state"],"message":"Existing import retained"}
-        cur=c.execute("INSERT INTO dataset_jobs(state,reference) VALUES('queued',?)",("Rekhta correspondence retained privately; classical dataset reuse confirmed by operator",))
+        cur=c.execute("INSERT INTO dataset_jobs(state,reference,source) VALUES('queued',?,?)",("Rekhta correspondence retained privately; classical dataset reuse confirmed by operator",source))
         c.commit()
         return {"id":cur.lastrowid,"state":"queued"}
 @router.get("/datasets/jobs")
 def jobs():
     with contextlib.closing(db()) as c:
-        return [{"id":r["id"],"state":r["state"],"progress":json.loads(r["progress"]),"error":r["error"],"source":SOURCE} for r in c.execute("SELECT * FROM dataset_jobs ORDER BY id DESC LIMIT 20")]
+        return [{"id":r["id"],"state":r["state"],"progress":json.loads(r["progress"]),"error":r["error"],"source":r["source"]} for r in c.execute("SELECT * FROM dataset_jobs ORDER BY id DESC LIMIT 20")]
