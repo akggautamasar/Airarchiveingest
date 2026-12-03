@@ -47,6 +47,14 @@ def merge(base,variants):
             if previous and previous["couplets"]!=verses: raise ValueError("Conflicting script text; manual review required")
             result[lang]="\n\n".join(verses)
             result["script_variants"][lang]={"title":item.get("title"),"poet":item.get("poet"),"source_url":item["source_url"],"couplets":verses,"tokens":tokens(verses)}
+    evidence=list(dict.fromkeys([base["rights_evidence"],*[x["rights_evidence"] for x in variants]]))
+    result["rights_evidence"]="; ".join(evidence)
+    for item in variants:
+        if item.get("english"):
+            if not item.get("translator_credit"): raise ValueError("Missing translator credit")
+            if result.get("english") and (result["english"]!=item["english"] or result.get("translator_credit")!=item["translator_credit"]): raise ValueError("Conflicting translation; manual review required")
+            for field in ("english","translator_credit","couplet_translations"):
+                if field in item: result[field]=item[field]
     refs=[]
     for item in [base,*variants]:
         for ref in item.get("word_references",[]):
