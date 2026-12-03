@@ -85,3 +85,13 @@ sudo systemctl restart airarchives-manager
 Open the existing SSH-tunnel dashboard. Load the generic or Ghalib template; only after configuration and review of source rights, save a job and explicitly Start. Once collection and review are complete, use Download approved ZIP; the private review ZIP also includes pending records. Downloads retain source attribution and rights evidence and are private by design. Keep rights documents out of public frontend builds.
 
 Limitations: HTML-only live extraction, no automated browser or translation generation, no Rekhta-specific integration, no claim of complete corpus coverage, and no live source validation or runtime test execution in the development session. The URL count is a cap, not an estimate of the source size.
+
+## Rekhta authorized import adapter
+
+Rekhta's terms (https://www.rekhta.org/cms/disclaimer) restrict downloading and reuse; obtain written permission, including separate translation/annotation rights, or request a licensed JSONL export via contact@rekhta.org. The offline HTML adapter is based on inspection of one publicly accessible ghazal page. It never requests Rekhta pages, logs in, or retrieves glossary endpoints. Use only HTML supplied or collected under the granted permission. Script must be verified by the operator; if multiple .pMC script blocks exist, provide --container-index explicitly. No dictionary definitions or interpretation are inferred from word IDs. Live crawling and multi-script merging are not implemented.
+
+```
+.venv/bin/python -m unittest -v test_rekhta_adapter
+.venv/bin/python rekhta_adapter.py authorized.html --url 'https://www.rekhta.org/ghazals/authorized-example' --language hinglish --permission-file /path/to/private-permission.txt
+```
+This previews counts only; add --save to import a pending review record, and --include-translation only if translation rights are included. No Rekhta corpus or raw page HTML is committed.
