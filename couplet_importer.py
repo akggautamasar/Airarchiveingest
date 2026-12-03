@@ -3,7 +3,7 @@ import csv,io,json,hashlib,contextlib,unicodedata,re
 import requests
 from worker import connect,save
 SOURCE="https://github.com/Fizza-Rubab/Poet-Ghazal-Dataset"
-URL="https://raw.githubusercontent.com/Fizza-Rubab/Poet-Ghazal-Dataset/02156a01859371ed8c54f57d316e2c9b76326119/dataset.csv"
+URL="https://raw.githubusercontent.com/Fizza-Rubab/Poet-Ghazal-Dataset/main/dataset.csv"
 LABELS={"مير تقی میر":"Mir Taqi Mir","مرزا غالب":"Mirza Ghalib","ریاضؔ خیرآبادی":"Riyaz Khairabadi","نظیر اکبر آبادی":"Nazeer Akbarabadi","حیدر علی آتش":"Haider Ali Atish","سراج اورنگ آبادی":"Siraj Aurangabadi","علامہ اقبال":"Allama Iqbal"}
 def norm(s):
     s=unicodedata.normalize("NFC",s).translate(str.maketrans({"ي":"ی","ك":"ک","ى":"ی"}))
@@ -27,7 +27,7 @@ def records(raw,reference):
         text=(row.get("text") or "").strip()
         if not poet or not text or len(text)>3000: continue
         # Rows contain concatenated misras. Never fabricate a split or a ghazal title.
-        yield {"poet":poet,"title":"Couplet "+str(n),"kind":"shayari","text":text,"urdu":text,"source_url":SOURCE+"/blob/02156a01859371ed8c54f57d316e2c9b76326119/dataset.csv","rights":"public-domain","rights_evidence":reference+"; classical original verse only; dataset compilation permission and exact Rekhta work link not established","review_status":"pending","publication_hold":"Identify original work URL, compare edition and clear dataset compilation rights before publication","dataset_url":SOURCE,"dataset_sha256":digest,"dataset_row":n,"source":"Fizza-Rubab research corpus (Rekhta-derived)","attribution":"Poet; Fizza-Rubab dataset; Rekhta Foundation (reported source)","couplets":[],"meanings":[]}
+        yield {"poet":poet,"title":"Couplet "+str(n),"kind":"shayari","text":text,"urdu":text,"source_url":SOURCE+"/blob/main/dataset.csv","rights":"public-domain","rights_evidence":reference+"; classical original verse only; dataset compilation permission and exact Rekhta work link not established","review_status":"pending","publication_hold":"Identify original work URL, compare edition and clear dataset compilation rights before publication","dataset_url":SOURCE,"dataset_sha256":digest,"dataset_row":n,"source":"Fizza-Rubab research corpus (Rekhta-derived)","attribution":"Poet; Fizza-Rubab dataset; Rekhta Foundation (reported source)","couplets":[],"meanings":[]}
 def ingest(reference,progress=lambda x:None,raw=None):
     progress({"phase":"downloading classical couplets"})
     raw=download() if raw is None else raw
