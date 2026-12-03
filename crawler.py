@@ -41,6 +41,9 @@ def config(path):
         from rekhta_manifest import build
         expected=build(list(c["approved_pages"].values()),c["contact"],c["rights_evidence"],c["automated_access_confirmed"])
         if c!=expected: raise ValueError("Use the exact reviewed Rekhta manifest; do not change scope or rate settings")
+    if c.get("adapter")=="rekhta_auto":
+        from rekhta_auto import build
+        if c!=build(c["contact"],c["rights_evidence"],c["automated_access_confirmed"],c["max_urls"]-1): raise ValueError("Invalid automatic Rekhta preset")
     return c
 
 def scoped(c,url):
@@ -48,11 +51,15 @@ def scoped(c,url):
     except ValueError: return None
     if u.scheme!="https" or u.netloc.lower()!=c["host"].lower() or u.username or u.password: return None
     if not (re.fullmatch(c["index_path"],unquote(u.path)) or re.fullmatch(c["poem_path"],unquote(u.path))): return None
-    normalized=urlunsplit(("https",u.netloc.lower(),quote(unquote(u.path),safe="/:@-._~"),u.query,""))
+    query="" if c.get("adapter")=="rekhta_auto" else u.query
+    normalized=urlunsplit(("https",u.netloc.lower(),quote(unquote(u.path),safe="/:@-._~"),query,""))
     if c.get("adapter")=="rekhta_cleared" and normalized not in c.get("approved_pages",{}): return None
     return normalized
 
 def extract(c,url,html):
+    if c.get("adapter")=="rekhta_auto":
+        from rekhta_auto import extract as auto_extract
+        return auto_extract(c,url,html)
     if c.get("adapter")=="rekhta_cleared":
         from rekhta_adapter import parse_html
         entry=c["approved_pages"][url]
