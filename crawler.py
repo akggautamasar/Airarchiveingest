@@ -159,6 +159,8 @@ def crawl(c,q,p,fetch,unblock=False,should_stop=lambda:False):
         q.execute("UPDATE urls SET state='running' WHERE run=? AND url=?",(run,url)); q.commit()
         state="done"; error=""
         try:
+            if c.get("adapter")=="rekhta_auto" and re.fullmatch(c["poem_path"],unquote(urlsplit(url).path)) and p.execute("SELECT 1 FROM poetry WHERE source_url=? AND json_extract(data,'$.source')='Rekhta' LIMIT 1",(url,)).fetchone():
+                q.execute("UPDATE urls SET state='done',error='Already stored; no request made' WHERE run=? AND url=?",(run,url)); q.commit(); continue
             html=fetch.get(url)
             if re.fullmatch(c["poem_path"],unquote(urlsplit(url).path)):
                 save(p,extract(c,url,html))
