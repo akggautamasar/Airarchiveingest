@@ -168,6 +168,9 @@ def crawl(c,q,p,fetch,unblock=False,should_stop=lambda:False):
                 soup=BeautifulSoup(html,"html.parser")
                 for link in soup.select(c["link_selector"]):
                     if link.get("href"): add(q,c,run,urljoin(url,link["href"]),r["depth"]+1)
+                if c.get("adapter")=="rekhta_auto" and r["depth"]==0:
+                    discovered=q.execute("SELECT count(*) FROM urls WHERE run=? AND depth>0",(run,)).fetchone()[0]
+                    if not discovered: raise Permanent("No eligible poem links found on catalogue page; check public layout and URL scope")
         except Blocked as e:
             q.execute("UPDATE urls SET state='pending',error=? WHERE run=? AND url=?",(str(e),run,url))
             q.execute("UPDATE runs SET blocked=? WHERE run=?",(str(e),run)); q.commit()
