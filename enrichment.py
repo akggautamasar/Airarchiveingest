@@ -47,6 +47,11 @@ def merge(base,variants):
             if previous and previous["couplets"]!=verses: raise ValueError("Conflicting script text; manual review required")
             result[lang]="\n\n".join(verses)
             result["script_variants"][lang]={"title":item.get("title"),"poet":item.get("poet"),"source_url":item["source_url"],"couplets":verses,"tokens":tokens(verses)}
+    refs=[]
+    for item in [base,*variants]:
+        for ref in item.get("word_references",[]):
+            if ref not in refs: refs.append(ref)
+    result["word_references"]=refs
     result["review_status"]="pending"
     result["alignment_status"]="structure-matched; human review required"
     return result
@@ -66,6 +71,7 @@ def attach(item,entries):
         if len(matches)!=1: raise ValueError("Word location mismatch")
         clean={k:v for k,v in entry.items() if k not in ("rights_reference","rights_cleared")}
         clean["review_status"]="pending"
+        clean["rights_reference"]=entry["rights_reference"]
         if clean not in meanings: meanings.append(clean)
     result["meanings"]=meanings; result["review_status"]="pending"
     return result
