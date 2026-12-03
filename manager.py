@@ -147,6 +147,7 @@ def review(id:str, decision:dict):
         row=c.execute("SELECT data FROM poetry WHERE id=?",(id,)).fetchone()
         if not row: raise HTTPException(404,"Record not found")
         item=json.loads(row[0])
+        if state=="approved" and item.get("publication_hold"): raise HTTPException(409,item["publication_hold"])
         item["review_status"]=state
         if state=="approved":
             if item.get("alignment_status"): item["alignment_status"]="reviewed"
