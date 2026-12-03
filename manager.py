@@ -82,3 +82,59 @@ def export():
 @app.get("/",response_class=HTMLResponse,dependencies=[Depends(auth)])
 def home():
     return (ROOT/"manager.html").read_text()
+
+@app.get("/sources",dependencies=[Depends(auth)])
+def sources():
+    return json.loads((ROOT/"sources.json").read_text())
+
+@app.post("/sources",dependencies=[Depends(auth)])
+def update_sources(conf:dict):
+    from urllib.parse import urlsplit
+    from bs4 import BeautifulSoup
+    import math
+    try:
+        contact=conf["contact"]
+        if not isinstance(contact,str) or "@" not in contact or "\n" in contact or "\r" in contact: raise ValueError("Provide a contact email")
+        delay=float(conf.get("delay_seconds",5))
+        if not math.isfinite(delay) or delay<5 or delay>3600: raise ValueError("Delay must be 5–3600 seconds")
+        hosts=conf["allowed_hosts"]
+        pages=conf["pages"]
+        if not isinstance(hosts,list) or not isinstance(pages,list) or len(pages)>5000: raise ValueError("Invalid source list")
+        for p in pages:
+            u=urlsplit(p["source_url"])
+            if u.scheme!="https" or u.netloc not in hosts or u.username or u.password or u.port not in (None,443): raise ValueError("Use an allowed HTTPS host")
+            for key in ("poet","title","kind","rights_evidence"):
+                if not isinstance(p[key],str) or not p[key].strip(): raise ValueError("Missing "+key)
+            if p["rights"] not in ("licensed","public-domain"): raise ValueError("Document reuse and automated access permission")
+            selectors=p["selectors"]
+            if not isinstance(selectors,dict) or not selectors.get("text"): raise ValueError("Text CSS selector required")
+            for k,v in selectors.items():
+                if k not in ("text","title","hindi","hinglish","english"): raise ValueError("Unsupported selector")
+                BeautifulSoup("", "html.parser").select(v)
+            p["review_status"]="pending"
+        conf["delay_seconds"]=delay
+    except Exception as e:
+        raise HTTPException(400,str(e))
+    with tempfile.NamedTemporaryFile(mode="w",dir=ROOT,delete=False) as f:
+        json.dump(conf,f,ensure_ascii=False,indent=2)
+        name=f.name
+    os.replace(name,ROOT/"sources.json")
+    return {"saved":len(pages)}
+
+@app.get("/stats",dependencies=[Depends(auth)])
+def stats():
+    with contextlib.closing(db()) as c, contextlib.closing(connect()) as p:
+        return {"jobs":dict(c.execute("SELECT state,count(*) FROM jobs GROUP BY state").fetchall()),"records":p.execute("SELECT count(*) FROM poetry").fetchone()[0],"approved":p.execute("SELECT count(*) FROM poetry WHERE json_extract(data,'$.review_status')='approved'").fetchone()[0]}
+
+@app.post("/records/{id}/review",dependencies=[Depends(auth)])
+def review(id:str, decision:dict):
+    state=decision.get("state")
+    if state not in ("approved","pending","rejected"): raise HTTPException(400,"Invalid review state")
+    with contextlib.closing(connect()) as c:
+        row=c.execute("SELECT data FROM poetry WHERE id=?",(id,)).fetchone()
+        if not row: raise HTTPException(404,"Record not found")
+        item=json.loads(row[0])
+        item["review_status"]=state
+        c.execute("UPDATE poetry SET data=? WHERE id=?",(json.dumps(item,ensure_ascii=False),id))
+        c.commit()
+    return {"ok":True}
