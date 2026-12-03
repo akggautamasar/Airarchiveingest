@@ -37,6 +37,9 @@ def tick():
                 elif row["source"]=="couplets":
                     from couplet_importer import ingest as import_couplets
                     import_couplets(row["reference"],progress=progress)
+                elif row["source"]=="lexical":
+                    from lexical_enrich import run
+                    run(row["reference"],progress=progress)
                 elif row["source"]=="ai":
                     from ai_enrich import run
                     run(row["reference"],progress=progress)
@@ -50,10 +53,10 @@ def tick():
 def start(body:dict):
     if body.get("confirm_permission") is not True: raise HTTPException(400,"Confirm dataset and poetry reuse permission")
     source=body.get("source","github")
-    if source not in ("github","huggingface","couplets","ai"): raise HTTPException(400,"Unknown dataset")
+    if source not in ("github","huggingface","couplets","lexical","ai"): raise HTTPException(400,"Unknown dataset")
     with contextlib.closing(db()) as c:
         c.execute("BEGIN IMMEDIATE")
-        states="('queued','running')" if source=="ai" else "('queued','running','done')"
+        states="('queued','running')" if source in ("ai","lexical") else "('queued','running','done')"
         row=c.execute("SELECT id,state FROM dataset_jobs WHERE source=? AND state IN "+states+" ORDER BY id DESC LIMIT 1",(source,)).fetchone()
         if row:
             c.commit(); return {"id":row["id"],"state":row["state"],"message":"Existing import retained"}
@@ -64,3 +67,10 @@ def start(body:dict):
 def jobs():
     with contextlib.closing(db()) as c:
         return [{"id":r["id"],"state":r["state"],"progress":json.loads(r["progress"]),"error":r["error"],"source":r["source"]} for r in c.execute("SELECT * FROM dataset_jobs ORDER BY id DESC LIMIT 20")]
+
+@router.post("/datasets/all")
+def all_sources(body:dict):
+    if body.get("confirm_permission") is not True: raise HTTPException(400,"Confirm dataset rights and private research staging")
+    # The existing worker processes these in insertion order. Repeat completed imports only if explicitly reset.
+    jobs=[start({"confirm_permission":True,"source":source}) for source in ("github","huggingface","couplets","lexical")]
+    return {"jobs":jobs,"message":"Dataset expansion and dictionary matching queued. AI enrichment remains separately opt-in."}
