@@ -6,11 +6,10 @@ from rekhta_adapter import parse_html
 
 INDEX="https://www.rekhta.org/poets/mirza-ghalib/ghazals"
 PATH=r"/ghazals/[A-Za-z0-9-]+-mirza-ghalib-ghazals/?"
-def build(contact,reference,confirmed,limit=25):
+def build(reference,confirmed,limit=25):
     if confirmed is not True or not isinstance(reference,str) or not reference.strip(): raise ValueError("Confirm Rekhta permission first")
-    if not isinstance(contact,str) or "@" not in contact or re.search(r"[\r\n]",contact): raise ValueError("Valid contact email required")
     if type(limit) is not int or not 1<=limit<=100: raise ValueError("Choose 1–100 poems per run")
-    return {"name":"Rekhta · Mirza Ghalib automatic","adapter":"rekhta_auto","host":"www.rekhta.org","contact":contact,"rights":"licensed","rights_evidence":reference,"automated_access_confirmed":True,"seeds":[INDEX],"index_path":r"/poets/mirza-ghalib/ghazals","poem_path":PATH,"link_selector":"a[href]","max_depth":1,"max_urls":limit+1,"delay_seconds":15,"selectors":{"poet":".ghazalAuthor","title":"h1","text":".poemPageContentBody .c > p"}}
+    return {"name":"Rekhta · Mirza Ghalib automatic","adapter":"rekhta_auto","host":"www.rekhta.org","contact":"AirArchives","rights":"licensed","rights_evidence":reference,"automated_access_confirmed":True,"seeds":[INDEX],"index_path":r"/poets/mirza-ghalib/ghazals","poem_path":PATH,"link_selector":"a[href]","max_depth":1,"max_urls":limit+1,"delay_seconds":15,"selectors":{"poet":".ghazalAuthor","title":"h1","text":".poemPageContentBody .c > p"}}
 
 def detect(text):
     counts={"hindi":0,"urdu":0,"hinglish":0}
