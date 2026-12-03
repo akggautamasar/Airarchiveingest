@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 from worker import connect, save
 
-def parse_html(html, url, language, evidence, include_translation=False):
+def parse_html(html, url, language, evidence, include_translation=False, container_index=None):
     u=urlsplit(url)
     if u.scheme!="https" or u.hostname not in ("www.rekhta.org","rekhta.org") or u.username or u.password or u.port not in (None,443):
         raise ValueError("Expected a Rekhta source URL")
@@ -19,11 +19,13 @@ def parse_html(html, url, language, evidence, include_translation=False):
     poet=head.select_one(".ghazalAuthor")
     if not title or not poet: raise ValueError("Missing poet or title")
     containers=body.select(".pMC")
-    if len(containers)!=1:
-        raise ValueError("Multiple or missing script containers; supply a single verified script container in the authorized HTML")
+    if container_index is None:
+        if len(containers)!=1: raise ValueError("Multiple or missing script containers; specify the verified zero-based container index")
+        container_index=0
+    if not 0<=container_index<len(containers): raise ValueError("Invalid container index")
     def text(node): return node.get_text(" ",strip=True)
     couplets=[]; translations=[]
-    for block in containers[0].select(".w"):
+    for block in containers[container_index].select(".w"):
         lines=[text(x) for x in block.select(".c > p") if text(x)]
         if not lines: continue
         couplets.append("\n".join(lines))
@@ -47,9 +49,10 @@ def main():
     p.add_argument("--language",required=True,choices=["hindi","urdu","hinglish"])
     p.add_argument("--permission-file",required=True,help="Private file documenting access and reuse scope")
     p.add_argument("--include-translation",action="store_true",help="Use only if the permission explicitly covers translation rights")
+    p.add_argument("--container-index",type=int,help="Zero-based index of the verified script block")
     p.add_argument("--save",action="store_true",help="Otherwise output only a field-count preview")
     a=p.parse_args()
-    item=parse_html(Path(a.html).read_bytes(),a.url,a.language,Path(a.permission_file).read_text(encoding="utf-8"),a.include_translation)
+    item=parse_html(Path(a.html).read_bytes(),a.url,a.language,Path(a.permission_file).read_text(encoding="utf-8"),a.include_translation,a.container_index)
     if a.save:
         with contextlib.closing(connect()) as db: save(db,item)
     print(json.dumps({"couplets":len(item["couplets"]),"has_translation":bool(item.get("english")),"word_meanings":len(item["meanings"]),"saved":a.save}))
