@@ -180,3 +180,21 @@ def enrich(id:str, body:dict):
         return item
     except (ValueError,KeyError,TypeError) as e:
         raise HTTPException(400,str(e))
+
+@app.post("/records/{id}/approve-ai",dependencies=[Depends(auth)])
+def approve_ai(id:str,body:dict):
+    import hashlib
+    if body.get("confirm_review") is not True: raise HTTPException(400,"Review generated text and every meaning first")
+    with contextlib.closing(connect()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT data FROM poetry WHERE id=?",(id,)).fetchone()
+        if not row: raise HTTPException(404,"Record not found")
+        item=json.loads(row[0]);draft=item.get("ai_draft")
+        if item.get("publication_hold") or item.get("review_status")=="rejected": raise HTTPException(409,"Record cannot be published")
+        if not draft or draft.get("source_sha256")!=hashlib.sha256((item.get(draft["source_language"]) or "").encode()).hexdigest(): raise HTTPException(409,"Draft missing or source changed")
+        if body.get("draft_sha256")!=hashlib.sha256(json.dumps(draft,sort_keys=True,ensure_ascii=False).encode()).hexdigest(): raise HTTPException(409,"Draft version changed; refresh")
+        item["approved_annotations"]=dict(draft,status="reviewed")
+        item.pop("ai_draft",None)
+        # Source text and review state stay unchanged; approve the work separately.
+        c.execute("UPDATE poetry SET data=? WHERE id=?",(json.dumps(item,ensure_ascii=False),id));c.commit()
+    return {"ok":True}
