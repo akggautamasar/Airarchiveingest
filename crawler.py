@@ -43,7 +43,7 @@ def config(path):
         if c!=expected: raise ValueError("Use the exact reviewed Rekhta manifest; do not change scope or rate settings")
     if c.get("adapter")=="rekhta_auto":
         from rekhta_auto import build
-        if dict(c,contact="AirArchives")!=build(c["rights_evidence"],c["automated_access_confirmed"],c["max_urls"]-1): raise ValueError("Invalid automatic Rekhta preset")
+        if dict(c,contact="AirArchives")!=build(c["rights_evidence"],c["automated_access_confirmed"],c["max_urls"]-1,urlsplit(c["seeds"][0]).path.split("/")[2]): raise ValueError("Invalid automatic Rekhta preset")
     return c
 
 def scoped(c,url):
