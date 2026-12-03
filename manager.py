@@ -6,6 +6,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse, Response
 from worker import ROOT, connect, collect
 import bulk
+import dataset_jobs
 app=FastAPI(title="AirArchives Manager")
 security=HTTPBasic()
 def auth(request: Request, c: HTTPBasicCredentials=Depends(security)):
@@ -14,6 +15,7 @@ def auth(request: Request, c: HTTPBasicCredentials=Depends(security)):
     if not password or not secrets.compare_digest(c.username.encode(),b"admin") or not secrets.compare_digest(c.password.encode(),password.encode()):
         raise HTTPException(401,"Unauthorized",headers={"WWW-Authenticate":"Basic"})
 app.include_router(bulk.router,dependencies=[Depends(auth)])
+app.include_router(dataset_jobs.router,dependencies=[Depends(auth)])
 def db():
     c=sqlite3.connect(ROOT/"jobs.db",timeout=30)
     c.row_factory=sqlite3.Row
@@ -22,10 +24,12 @@ def db():
     return c
 def run():
     bulk.recover()
+    dataset_jobs.recover()
     with contextlib.closing(db()) as c:
         c.execute("UPDATE jobs SET state='queued' WHERE state='running'")
         c.commit()
         while True:
+            if dataset_jobs.tick(): continue
             if bulk.tick(): continue
             row=c.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY id LIMIT 1").fetchone()
             if not row:
