@@ -1,0 +1,13 @@
+[Unit]
+Description=AirArchives bulk crawler (%i)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/airarchives-ingest
+ExecStart=/opt/airarchives-ingest/.venv/bin/python -u crawler.py run /opt/airarchives-ingest/crawls/%i.json
+Restart=no
+UMask=0077
+[Install]
+WantedBy=multi-user.target
