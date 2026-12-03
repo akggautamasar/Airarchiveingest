@@ -37,6 +37,10 @@ def config(path):
         BeautifulSoup("","html.parser").select(v)
     for u in c["seeds"]:
         if not scoped(c,u): raise ValueError("Seed outside configured scope")
+    if c.get("adapter")=="rekhta_cleared":
+        from rekhta_manifest import build
+        expected=build(list(c["approved_pages"].values()),c["contact"],c["rights_evidence"],c["automated_access_confirmed"])
+        if c!=expected: raise ValueError("Use the exact reviewed Rekhta manifest; do not change scope or rate settings")
     return c
 
 def scoped(c,url):
@@ -44,9 +48,18 @@ def scoped(c,url):
     except ValueError: return None
     if u.scheme!="https" or u.netloc.lower()!=c["host"].lower() or u.username or u.password: return None
     if not (re.fullmatch(c["index_path"],unquote(u.path)) or re.fullmatch(c["poem_path"],unquote(u.path))): return None
-    return urlunsplit(("https",u.netloc.lower(),quote(unquote(u.path),safe="/:@-._~"),u.query,""))
+    normalized=urlunsplit(("https",u.netloc.lower(),quote(unquote(u.path),safe="/:@-._~"),u.query,""))
+    if c.get("adapter")=="rekhta_cleared" and normalized not in c.get("approved_pages",{}): return None
+    return normalized
 
 def extract(c,url,html):
+    if c.get("adapter")=="rekhta_cleared":
+        from rekhta_adapter import parse_html
+        entry=c["approved_pages"][url]
+        item=parse_html(html,url,entry["language"],c["rights_evidence"]+"; "+entry["rights_reference"],entry.get("include_translation",False),entry.get("container_index"))
+        item["attribution"]="Rekhta | "+url
+        if item.get("english"): item["translator_credit"]=entry["translator_credit"]
+        return item
     soup=BeautifulSoup(html,"html.parser")
     if c.get("adapter")=="ghalib_cc0":
         from ghalib_adapter import extract_ghalib
@@ -142,7 +155,7 @@ def crawl(c,q,p,fetch,unblock=False,should_stop=lambda:False):
             html=fetch.get(url)
             if re.fullmatch(c["poem_path"],unquote(urlsplit(url).path)):
                 save(p,extract(c,url,html))
-            if r["depth"]<c["max_depth"]:
+            if c.get("adapter")!="rekhta_cleared" and r["depth"]<c["max_depth"]:
                 soup=BeautifulSoup(html,"html.parser")
                 for link in soup.select(c["link_selector"]):
                     if link.get("href"): add(q,c,run,urljoin(url,link["href"]),r["depth"]+1)
