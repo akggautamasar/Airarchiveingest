@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from worker import connect
 
-FIELDS=["id","poet","title","kind","source_url","source_license","attribution","translator_credit","rights","rights_evidence","review_status","text","hindi","hinglish","urdu","english","explanation","couplets","couplet_translations","meanings","source_notes"]
+FIELDS=["id","poet","title","kind","source_url","source_license","attribution","translator_credit","rights","rights_evidence","review_status","text","hindi","hinglish","urdu","english","explanation","couplets","couplet_translations","script_variants","alignment_status","word_references","meanings","source_notes"]
 def export(output, include_pending=False):
     target=Path(output).resolve()
     if target.exists(): raise FileExistsError(target)
