@@ -22,6 +22,7 @@ def config(path):
         raise ValueError("Use an exact HTTPS hostname")
     if "@" not in c["contact"] or re.search(r"[\r\n]",c["contact"]): raise ValueError("Invalid contact")
     for k in ("index_path","poem_path"): re.compile(c[k])
+    if c["host"].lower()=="localhost" or c["host"].lower().endswith((".local",".internal",".localhost")): raise ValueError("Public source host required")
     delay=float(c.get("delay_seconds",5))
     if not math.isfinite(delay) or not 5<=delay<=3600: raise ValueError("Invalid delay")
     c["delay_seconds"]=delay
@@ -39,7 +40,8 @@ def config(path):
     return c
 
 def scoped(c,url):
-    u=urlsplit(url)
+    try: u=urlsplit(url)
+    except ValueError: return None
     if u.scheme!="https" or u.netloc.lower()!=c["host"].lower() or u.username or u.password: return None
     if not (re.fullmatch(c["index_path"],u.path) or re.fullmatch(c["poem_path"],u.path)): return None
     return urlunsplit(("https",u.netloc.lower(),u.path,u.query,""))
@@ -69,12 +71,16 @@ class Fetcher:
     def __init__(self,c):
         self.c=c; self.session=requests.Session()
         self.session.headers["User-Agent"]=UA+" "+c["contact"]
+        self.session.trust_env=False
         self.last=0; self.delay=c["delay_seconds"]; self.robots=None
     def request(self,url,robots=False):
         time.sleep(max(0,self.delay-(time.monotonic()-self.last)))
         try:
+            import socket, ipaddress
+            addresses=socket.getaddrinfo(self.c["host"],443,type=socket.SOCK_STREAM)
+            if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses): raise Permanent("Non-public address refused")
             with self.session.get(url,timeout=(10,30),allow_redirects=False,stream=True) as r:
-                if r.status_code in (401,403,429): raise Blocked("HTTP "+str(r.status_code)+"; stop and review access / Retry-After")
+                if r.status_code in (401,403,429): raise Blocked("HTTP "+str(r.status_code)+"; Retry-After: "+r.headers.get("Retry-After","not supplied"))
                 if r.status_code>=500: raise requests.RequestException("HTTP "+str(r.status_code))
                 if r.status_code!=200: raise Permanent("HTTP "+str(r.status_code)+"; redirects not followed")
                 chunks=[]; n=0
@@ -113,7 +119,7 @@ def add(q,c,run,url,depth):
     if q.execute("SELECT count(*) FROM urls WHERE run=?",(run,)).fetchone()[0]>=c["max_urls"]: return
     q.execute("INSERT OR IGNORE INTO urls(run,url,depth) VALUES(?,?,?)",(run,u,depth))
 
-def crawl(c,q,p,fetch,unblock=False):
+def crawl(c,q,p,fetch,unblock=False,should_stop=lambda:False):
     run=key(c)
     q.execute("INSERT OR IGNORE INTO runs(run) VALUES(?)",(run,))
     if unblock: q.execute("UPDATE runs SET blocked='' WHERE run=?",(run,))
@@ -123,6 +129,7 @@ def crawl(c,q,p,fetch,unblock=False):
     for seed in c["seeds"]: add(q,c,run,seed,0)
     q.execute("UPDATE urls SET state='pending' WHERE run=? AND state='running'",(run,)); q.commit()
     while True:
+        if should_stop(): return
         r=q.execute("SELECT * FROM urls WHERE run=? AND state='pending' ORDER BY depth,url LIMIT 1",(run,)).fetchone()
         if not r: break
         url=r["url"]
