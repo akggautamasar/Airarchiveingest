@@ -24,10 +24,15 @@ def parse_html(html, url, language, evidence, include_translation=False, contain
         container_index=0
     if not 0<=container_index<len(containers): raise ValueError("Invalid container index")
     def text(node): return node.get_text(" ",strip=True)
-    couplets=[]; translations=[]
+    couplets=[]; translations=[]; word_refs=[]
     for block in containers[container_index].select(".w"):
-        lines=[text(x) for x in block.select(".c > p") if text(x)]
+        nodes=[x for x in block.select(".c > p") if text(x)]
+        lines=[text(x) for x in nodes]
         if not lines: continue
+        for j,node in enumerate(nodes):
+            for k,span in enumerate(node.select("span[data-m]")):
+                word=text(span)
+                if word: word_refs.append({"word":word,"source_word_id":span["data-m"],"verse":len(couplets),"line":j,"position":k,"language":language,"status":"unresolved"})
         couplets.append("\n".join(lines))
         if include_translation:
             english=[text(x) for x in block.select(".t > p") if text(x)]
@@ -36,7 +41,7 @@ def parse_html(html, url, language, evidence, include_translation=False, contain
     path=u.path.split("/")
     kind={"ghazals":"ghazal","nazms":"nazm","couplets":"shayari"}.get(path[1] if len(path)>1 else "", "poetry")
     poem="\n\n".join(couplets)
-    result={"poet":text(poet),"title":text(title),"text":poem,language:poem,"kind":kind,"source_url":url,"rights":"licensed","rights_evidence":evidence,"review_status":"pending","couplets":couplets,"meanings":[],"source":"Rekhta"}
+    result={"poet":text(poet),"title":text(title),"text":poem,language:poem,"kind":kind,"source_url":url,"rights":"licensed","rights_evidence":evidence,"review_status":"pending","couplets":couplets,"meanings":[],"source":"Rekhta","word_references":word_refs,"script_variants":{language:{"title":text(title),"poet":text(poet),"source_url":url,"couplets":couplets}}}
     if include_translation and any(translations):
         result["english"]="\n\n".join(translations)
         result["couplet_translations"]=[{"verse":v,"english":t or None} for v,t in zip(couplets,translations)]
