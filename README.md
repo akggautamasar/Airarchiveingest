@@ -24,3 +24,45 @@ curl 'http://127.0.0.1:18110/poetry?limit=10'
 
 ## Deployment
 Run on Oracle Ubuntu in /opt/airarchives-ingest. Use the included systemd unit, adjusting User and paths as needed; reverse-proxy only the read API through HTTPS (add rate limiting, CORS if needed and a real domain before frontend integration). Keep DB and permissions documentation private. No source is enabled by default. No live site scraping or Oracle deployment has been performed. Automatic word annotations, a review UI, pagination discovery, recurring collection, and frontend integration are future components.
+
+## Bulk scraper v3 (separate from the single-page manager)
+
+`crawler.py` discovers links starting from approved index/poetry URLs, persists a bounded queue in crawl.db, and extracts text, script variants, translations, explanations, couplets and glossary rows when the source provides those fields in HTML. It never generates missing translations or meanings. The example selectors are placeholders, not a working adapter for any real website. Configure the exact host, path patterns, CSS selectors and written access/reuse evidence before using it. Limit the run to material covered by that permission. No live targets are enabled.
+
+After updating, execute the offline tests first (no website requests):
+```
+.venv/bin/python -m unittest -v test_crawler
+```
+
+Prepare a local manifest, for example crawls/poetry.json, based on crawl.example.json. Keep it private. Start with a small max_urls (e.g. 10). The validate command makes no network requests.
+```
+mkdir -p crawls exports
+cp -n crawl.example.json crawls/poetry.json
+# Edit and validate the approved-source manifest before starting:
+.venv/bin/python crawler.py validate crawls/poetry.json
+```
+
+Only when ready to collect, install the systemd template and manually start the named crawl:
+```
+sudo cp airarchives-crawl@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start airarchives-crawl@poetry
+sudo journalctl -u airarchives-crawl@poetry -f
+```
+
+Stop with systemctl stop airarchives-crawl@poetry; start again with the same unchanged manifest to resume. A changed manifest produces a new queue identity. A stop may interrupt the current page; it will be retried on restart. Duplicates are suppressed in the poetry database. Do not run the legacy single-page collector or queue concurrently with the bulk scraper. The bulk queue is not yet exposed through the management dashboard.
+
+```
+.venv/bin/python crawler.py status crawls/poetry.json
+.venv/bin/python crawler.py retry crawls/poetry.json
+```
+
+HTTP 401/403/429 blocks the run; inspect logs, respect Retry-After and contact the source as necessary. Do not use --unblock until the access issue is legitimately resolved. The crawler uses a single process, no redirects, robots.txt checks and at least five seconds between requests. Failed network requests are retried up to three times. The configured URL/depth cap may truncate discovery; review coverage before claiming completeness.
+
+Export a private snapshot after collection. Pending records must be reviewed before publication; default export includes approved records only:
+```
+.venv/bin/python exporter.py exports/poetry-approved.zip
+.venv/bin/python exporter.py exports/poetry-review.zip --include-pending
+```
+
+ZIP contains UTF-8 JSONL, CSV and a manifest with record counts and checksums. Do not publish private rights evidence or pending records. Use the existing review API to approve verified records; the public API excludes pending/rejected items. The exporter refuses to overwrite an existing output path. No bulk scraping was performed as part of this upgrade.
